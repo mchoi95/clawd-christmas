@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1530">
+<title>Clawd's Christmas Descent</title>
+<style>
+:root { --orange: #d97757; --cream: #fff7ec; --ink: #10172a; --gold: #ffd54a; --red: #d42a2a; --green: #1f9a4a;
+  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; touch-action: none; overscroll-behavior: none;
+  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
+canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.layer { position: fixed; inset: 0; pointer-events: none; }
+.hidden { display: none !important; }
+
+/* ---------- HUD ---------- */
+#hud { opacity: 0; transition: opacity .6s; }
+#hud.on { opacity: 1; }
+.tl { position: absolute; left: calc(18px + var(--sal)); top: calc(14px + var(--sat)); }
+.tr { position: absolute; right: calc(18px + var(--sar)); top: calc(14px + var(--sat)); text-align: right; }
+.score { font-size: clamp(26px, 4.6vw, 44px); font-weight: 900; letter-spacing: .5px; text-shadow: 0 2px 0 rgba(0,0,0,.25), 0 4px 18px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
+.label { font-size: 11px; font-weight: 800; letter-spacing: 2.5px; opacity: .8; text-transform: uppercase; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.combo { font-size: 18px; font-weight: 900; color: var(--gold); text-shadow: 0 2px 10px rgba(0,0,0,.4); height: 22px; transition: transform .15s; }
+.speed { font-size: clamp(34px, 6vw, 58px); font-weight: 900; line-height: .9; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(0,0,0,.25), 0 4px 18px rgba(0,0,0,.35); }
+.speed small { font-size: 14px; font-weight: 800; opacity: .8; margin-left: 4px; }
+.gifts { margin-top: 6px; font-weight: 800; font-size: 15px; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+#progress { position: absolute; left: 50%; top: calc(18px + var(--sat)); transform: translateX(-50%); width: min(42vw, 420px); }
+#progress .bar { position: relative; height: 6px; border-radius: 6px; background: linear-gradient(90deg, #8fd0ff 0%, #5aa0ff 25%, #ffb36b 50%, #ff7a6a 66%, #5a4fb0 80%, #1b2b6a 100%); box-shadow: 0 2px 10px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.35); }
+#progress .dot { position: absolute; top: 50%; width: 18px; height: 14px; margin: -7px 0 0 -9px; background: var(--orange); border-radius: 3px; box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(0,0,0,.5); }
+#progress .dot::before, #progress .dot::after { content: ''; position: absolute; top: 3px; width: 2px; height: 4px; background: #111; }
+#progress .dot::before { left: 5px; } #progress .dot::after { right: 5px; }
+#progress .tick { position: absolute; top: -3px; width: 2px; height: 12px; background: rgba(255,255,255,.8); border-radius: 2px; }
+#progress .time { text-align: center; margin-top: 8px; font-weight: 900; font-size: 15px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(0,0,0,.5); letter-spacing: 1px; }
+
+#trick { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); text-align: center; width: 92vw; }
+.trickpop { animation: pop 1.9s cubic-bezier(.2,1.4,.4,1) forwards; }
+.trickpop .name { font-size: clamp(22px, 4.2vw, 40px); font-weight: 900; letter-spacing: .5px; text-shadow: 0 3px 0 rgba(0,0,0,.2), 0 0 24px rgba(255,213,74,.6); }
+.trickpop .pts { font-size: clamp(18px, 3vw, 28px); font-weight: 900; color: var(--gold); text-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.trickpop.bad .name { color: #ffd0c8; text-shadow: 0 3px 0 rgba(0,0,0,.2), 0 0 24px rgba(255,80,80,.6); }
+@keyframes pop { 0% { opacity: 0; transform: scale(.4) translateY(20px); } 12% { opacity: 1; transform: scale(1.12); } 22% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-40px) scale(.95); } }
+
+#section { position: absolute; left: 0; right: 0; top: 36%; text-align: center; opacity: 0; }
+#section.show { animation: sect 3.4s ease forwards; }
+#section .n { font-size: clamp(34px, 8vw, 84px); font-weight: 900; letter-spacing: 2px; text-shadow: 0 4px 0 rgba(0,0,0,.18), 0 6px 40px rgba(0,0,0,.45); }
+#section .s { font-size: clamp(12px, 2vw, 16px); font-weight: 800; letter-spacing: 6px; text-transform: uppercase; opacity: .9; }
+@keyframes sect { 0% { opacity: 0; letter-spacing: 16px; filter: blur(6px); } 15% { opacity: 1; letter-spacing: 2px; filter: blur(0); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
+
+#countdown { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: clamp(80px, 20vw, 180px); font-weight: 900; text-shadow: 0 6px 0 rgba(0,0,0,.2), 0 0 50px rgba(255,255,255,.5); }
+#countdown.tick { animation: cd .9s ease-out forwards; }
+@keyframes cd { 0% { transform: scale(1.8); opacity: 0; } 20% { transform: scale(1); opacity: 1; } 100% { transform: scale(.8); opacity: 0; } }
+
+#vignette { background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.35) 100%); }
+#flash { background: #fff; opacity: 0; transition: opacity .4s; }
+
+/* ---------- touch controls ---------- */
+#touchui { display: none; }
+body.touch.playing #touchui { display: block; }
+#stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); left: 22%; top: 75%; opacity: .45; transition: opacity .2s; backdrop-filter: blur(2px); }
+#stick.active { opacity: 1; }
+#knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+#stick .hint { position: absolute; top: 128px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: 2px; opacity: .8; text-shadow: 0 1px 4px #000; }
+#jumpbtn { position: absolute; right: calc(9% + var(--sar)); bottom: calc(12% + var(--sab)); width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffad8f, var(--orange) 60%, #a24c33); box-shadow: 0 6px 0 #7a3622, 0 10px 30px rgba(0,0,0,.4); display: grid; place-items: center; font-weight: 900; letter-spacing: 2px; font-size: 16px; opacity: .85; transition: transform .08s; }
+#jumpbtn.active { transform: translateY(5px) scale(.96); box-shadow: 0 1px 0 #7a3622, 0 6px 20px rgba(0,0,0,.4); }
+#jumpbtn small { display: block; font-size: 9px; letter-spacing: 1.5px; opacity: .85; margin-top: 2px; text-align: center; }
+
+/* ---------- menus ---------- */
+.screen { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: auto; text-align: center; padding: calc(20px + var(--sat)) 20px calc(20px + var(--sab)); }
+#title { background: linear-gradient(180deg, rgba(8,20,50,.25) 0%, rgba(8,20,50,0) 35%, rgba(8,20,50,0) 60%, rgba(8,20,50,.6) 100%); }
+.titlecol { height: 100%; width: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+.titlecol .spacer { flex: 1; }
+.logo { line-height: .88; margin-top: 2vh; }
+.logo .a { display: block; font-size: clamp(18px, 3.4vw, 30px); font-weight: 900; letter-spacing: 8px; color: var(--cream); text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.logo .b { display: block; font-size: clamp(50px, min(12vw, 13vh), 130px); font-weight: 900; letter-spacing: -1px;
+  background: linear-gradient(180deg, #fff 0%, #fff 45%, #ffe2c8 60%, var(--orange) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 0 rgba(120,40,20,.45)) drop-shadow(0 12px 30px rgba(0,0,0,.35)); }
+.logo .c { display: block; margin-top: 10px; font-size: clamp(11px, 2vw, 16px); font-weight: 800; letter-spacing: clamp(2px, 0.6vw, 6px); text-transform: uppercase; color: #dff1ff; text-shadow: 0 2px 10px rgba(0,0,0,.5); }
+.btn { pointer-events: auto; display: inline-block; margin-top: 26px; padding: 16px 44px; border-radius: 999px; border: 0; font: inherit; font-weight: 900; font-size: 20px; letter-spacing: 3px; color: #fff; cursor: pointer;
+  background: linear-gradient(180deg, #e8896a, var(--orange) 55%, #b85a3d); box-shadow: 0 6px 0 #8a3f28, 0 14px 30px rgba(0,0,0,.35); text-transform: uppercase; animation: breathe 2.2s ease-in-out infinite; }
+.btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #8a3f28, 0 8px 20px rgba(0,0,0,.35); }
+.btn.secondary { background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 2px rgba(255,255,255,.5); animation: none; font-size: 15px; padding: 12px 26px; }
+@keyframes breathe { 50% { transform: scale(1.04); } }
+.help { margin-top: 22px; font-size: 13px; font-weight: 700; line-height: 1.9; opacity: .92; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.help kbd { display: inline-block; min-width: 26px; padding: 1px 7px; margin: 0 2px; border-radius: 6px; background: rgba(255,255,255,.18); box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); font: inherit; font-weight: 900; font-size: 12px; }
+.only-touch { display: none; } body.touch .only-touch, body.coarse .only-touch { display: block; } body.touch .only-keys, body.coarse .only-keys { display: none; }
+#loading { position: fixed; left: 50%; bottom: calc(14% + var(--sab)); transform: translateX(-50%); width: min(60vw, 320px); text-align: center; font-weight: 800; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; opacity: .9; }
+#loading .track { height: 4px; border-radius: 4px; background: rgba(255,255,255,.2); margin-top: 8px; overflow: hidden; }
+#loading .fill { height: 100%; width: 0; background: var(--gold); transition: width .15s; }
+
+#results { background: radial-gradient(ellipse at center, rgba(10,16,40,.35), rgba(10,16,40,.7)); }
+.card { background: rgba(14,22,52,.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 24px; padding: 26px 30px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.15); min-width: min(88vw, 380px); max-width: 92vw; }
+.card h2 { margin: 0; font-size: clamp(28px, 6vw, 44px); font-weight: 900; letter-spacing: 1px; }
+.card .big { font-size: clamp(40px, 9vw, 64px); font-weight: 900; color: var(--gold); text-shadow: 0 0 30px rgba(255,213,74,.4); font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin: 14px 0 4px; text-align: left; }
+.stats div { font-weight: 800; font-size: 15px; } .stats span { display: block; font-size: 10px; letter-spacing: 2px; opacity: .7; text-transform: uppercase; }
+.newbest { color: var(--gold); font-weight: 900; letter-spacing: 3px; font-size: 13px; height: 18px; }
+#corner { position: fixed; right: calc(14px + var(--sar)); bottom: calc(12px + var(--sab)); display: flex; gap: 8px; pointer-events: auto; }
+body.touch.playing #corner { top: calc(84px + var(--sat)); bottom: auto; }
+.ib { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.16); color: #fff; font-size: 17px; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(4px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+#pause { background: rgba(8,14,34,.55); }
+#rotate { display: none; }
+#trailerTitle { opacity: 0; transition: opacity .5s; }
+#trailerTitle.on { opacity: 1; }
+.cine { position: absolute; left: 0; right: 0; text-align: center; font-weight: 900; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.6); }
+#letterbox::before, #letterbox::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #000; transition: transform .6s; }
+#letterbox::before { top: 0; } #letterbox::after { bottom: 0; }
+#letterbox:not(.on)::before { transform: translateY(-100%); } #letterbox:not(.on)::after { transform: translateY(100%); }
+
+@media (orientation: landscape) and (max-height: 560px) and (min-aspect-ratio: 16/10) {
+  .titlecol { align-items: flex-start; padding: 3vh 0 3vh 6vw; box-sizing: border-box; }
+  .titlecol .logo { text-align: left; margin-top: 0; }
+  .titlecol .logo .b { font-size: clamp(40px, 15vh, 74px); }
+  .titlecol .logo .c { max-width: 44vw; line-height: 1.5; }
+  .titlecol > div:last-child { text-align: left; }
+  .titlecol .help { font-size: 11px !important; line-height: 1.5 !important; max-width: 52vw; margin-top: 8px !important; }
+  .titlecol #play { font-size: 18px; padding: 10px 30px; }
+  .titlecol .logo .c { font-size: 11px; margin-top: 6px; }
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette" class="layer"></div>
+<div id="flash" class="layer"></div>
+<div id="letterbox" class="layer"></div>
+
+<div id="hud" class="layer">
+  <div class="tl">
+    <div class="label">Score</div>
+    <div class="score" id="score">0</div>
+    <div class="combo" id="combo"></div>
+  </div>
+  <div id="progress">
+    <div class="bar" id="pbar"><div class="dot" id="pdot"></div></div>
+    <div class="time" id="time">0:00.0</div>
+  </div>
+  <div class="tr">
+    <div class="speed"><span id="speed">0</span><small>KM/H</small></div>
+    <div class="gifts">🎁 <span id="gifts">0</span> &nbsp; ⭐ <span id="stars">0</span></div>
+  </div>
+  <div id="trick"></div>
+  <div id="section"><div class="n" id="sectName"></div><div class="s" id="sectSub"></div></div>
+  <div id="countdown"></div>
+</div>
+
+<div id="touchui" class="layer">
+  <div id="stick"><div id="knob"></div><div class="hint">STEER · ▲TUCK · ▼BRAKE</div></div>
+  <div id="jumpbtn"><div>JUMP<small>HOLD · GRAB</small></div></div>
+</div>
+
+<div id="title" class="screen">
+  <div class="titlecol">
+    <div class="logo">
+      <span class="a">CLAWD'S</span>
+      <span class="b">Christmas<br>Descent</span>
+      <span class="c">Sunny summit → Northern-lights village</span>
+    </div>
+    <div class="spacer"></div>
+    <div><button class="btn hidden" id="play">Ride ▸</button>
+    <div class="help only-keys">
+      <kbd>←</kbd><kbd>→</kbd> carve &nbsp; <kbd>↑</kbd> tuck &nbsp; <kbd>↓</kbd> brake &nbsp; hold <kbd>Space</kbd> + release to jump<br>
+      In the air: <kbd>←</kbd><kbd>→</kbd> spin · <kbd>↑</kbd><kbd>↓</kbd> flip · hold <kbd>Space</kbd> to grab
+    </div>
+    <div class="help only-touch">
+      Left thumb: drag to carve · up to tuck · down to brake<br>
+      Right thumb: hold &amp; release to jump · hold in the air to grab<br>
+      In the air, the stick spins and flips you · 🔊 sound on!
+    </div></div>
+  </div>
+</div>
+<div id="loading"><span id="loadtxt">Waxing the board…</span><div class="track"><div class="fill" id="loadfill"></div></div></div>
+
+<div id="results" class="screen hidden">
+  <div class="card">
+    <h2>Merry Christmas!</h2>
+    <div class="label" style="margin-top:6px">Final score</div>
+    <div class="big" id="rScore">0</div>
+    <div class="newbest" id="rBest"></div>
+    <div class="stats">
+      <div><span>Time</span><b id="rTime"></b></div>
+      <div><span>Presents</span><b id="rGifts"></b></div>
+      <div><span>Best trick</span><b id="rTrick"></b></div>
+      <div><span>Biggest air</span><b id="rAir"></b></div>
+      <div><span>Top speed</span><b id="rSpeed"></b></div>
+      <div><span>Wipeouts</span><b id="rCrash"></b></div>
+    </div>
+    <button class="btn" id="again">Ride again</button>
+  </div>
+</div>
+
+<div id="pausescreen" class="screen hidden" style="background:rgba(8,14,34,.55)">
+  <div class="card">
+    <h2>Paused</h2>
+    <button class="btn" id="resume">Resume</button><br>
+    <button class="btn secondary" id="restart">Restart run</button>
+  </div>
+</div>
+
+<div id="corner">
+  <button class="ib" id="mute" aria-label="Toggle sound">🔊</button>
+  <button class="ib hidden" id="pause" aria-label="Pause">❚❚</button>
+</div>
+
+<div id="trailerTitle" class="layer"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
